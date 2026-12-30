@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basem Alademi · Robotics</title>
+<meta name="description" content="Basem Alademi — robotics engineer building autonomous ground vehicles with ROS 2.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap">
+<style>
+/* VOICE: an engineer's workstation — calm, exact, a little playful.
+   IDEA: the page is an RViz2 window on Ubuntu: Displays tree = navigation, 3D view = hero, Time panel below.
+   PICTURE: LiDAR scan + ZED depth cloud of the owner, a skid-steer robot with TF axes and its travelled path.
+   COLOUR and TYPE: RViz/Qt palette — #303030 view, #efefef panels, white trees, #308cc6 selection; Ubuntu fonts.
+   LAYOUT: GNOME bar, menu + tool bar, Displays panel left, view and content right; stacks on phones. */
+:root{color-scheme:light;
+  --win:#efefef;--base:#ffffff;--alt:#f7f7f7;--mid:#c4c4c4;--dark:#9e9e9e;
+  --ink:#1d1d1d;--dim:#4a4a4a;--faint:#767676;
+  --hl:#308cc6;--hl2:#1f6fa3;--ok:#2f9e44;--view:#303030;
+  --f:"Ubuntu",system-ui,"Segoe UI",sans-serif;--mono:"Ubuntu Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:90px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--win);color:var(--ink);font:16px/1.6 var(--f);overflow-x:clip}
+a{color:inherit}img{display:block;max-width:100%}
+h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}p{margin:0}
+:focus-visible{outline:2px solid var(--hl);outline-offset:2px}
+
+/* GNOME top bar + RViz menu/tool bars */
+.chrome{position:sticky;top:0;z-index:20}
+.top{height:32px;display:flex;align-items:center;gap:14px;padding:0 14px;background:#000;color:#fff;font-size:14px}
+.top .ttl{flex:1;text-align:center;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .clk{font-weight:500}
+.menu{display:flex;gap:2px;padding:2px 6px;background:var(--win);border-bottom:1px solid var(--mid);font-size:14px}
+.menu span{padding:2px 8px}
+.tools{display:flex;gap:2px;padding:4px 6px;background:var(--win);border-bottom:1px solid var(--mid);overflow-x:auto;font-size:14px}
+.tools a{flex:none;display:inline-flex;align-items:center;min-height:34px;padding:2px 12px;border:1px solid transparent;border-radius:3px;white-space:nowrap;color:var(--ink);text-decoration:none}
+.tools a:hover{background:#e4e4e4;border-color:var(--mid)}
+.tools a.on{background:#dcdcdc;border-color:var(--dark)}
+.tools i{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px;vertical-align:-1px}
+
+/* shell */
+.shell{width:100%}
+.side{position:sticky;top:105px;height:calc(100vh - 105px);overflow:auto;background:var(--win);border-right:1px solid var(--mid);padding:6px;display:flex;flex-direction:column;gap:6px}
+.dock{background:var(--base);border:1px solid var(--dark)}
+.ph{display:flex;justify-content:space-between;font-size:14px;padding:3px 8px;background:var(--win);border-bottom:1px solid var(--mid)}
+.ph span{color:var(--faint)}
+.ti{display:flex;justify-content:space-between;gap:8px;padding:3px 8px;font-size:14px}
+.ti:nth-child(even){background:var(--alt)}
+.ti.sub{padding-left:24px}.ti span{color:var(--ink)}.ti b{font-weight:400;color:var(--dim);text-align:right}
+.ti.ok{justify-content:flex-start;gap:6px}.ti.ok::before{content:"✔";color:var(--ok)}
+.sw{display:inline-block;width:12px;height:12px;background:#303030;border:1px solid #000;vertical-align:-2px;margin-right:5px}
+.side nav{display:flex;flex-direction:column}
+.side nav a{display:flex;align-items:center;gap:8px;min-height:34px;padding:2px 8px;text-decoration:none;font-size:15px;color:var(--ink)}
+.side nav a:nth-child(even){background:var(--alt)}
+.side nav a em{margin-left:auto;font-style:normal;font-family:var(--mono);font-size:14px;color:var(--faint)}
+.side nav a:hover{background:#e3eef7}
+.side nav a.on{background:var(--hl);color:#fff}.side nav a.on em{color:#e8f3fb}
+.chk{flex:none;width:14px;height:14px;background:#fff;border:1px solid #8a8a8a;border-radius:2px;display:grid;place-items:center;font-size:11px;line-height:1;color:#000}
+.chk::after{content:"✓"}
+.tb{display:flex;gap:4px;padding:6px;border-top:1px solid var(--mid);background:var(--win)}
+.qbtn{font:14px var(--f);padding:3px 10px;background:linear-gradient(#fdfdfd,#e6e6e6);border:1px solid var(--dark);border-radius:3px;color:var(--ink)}
+main{min-width:0}
+
+/* 3D view + Time panel */
+.view{position:relative;height:min(72vh,600px);min-height:430px;background:var(--view);overflow:hidden}
+.view canvas{position:absolute;inset:0;width:100%;height:100%}
+.hud{position:absolute;left:max(clamp(16px,4vw,48px), calc((100% - 1344px) / 2));top:clamp(20px,5vh,44px);max-width:540px;display:flex;flex-direction:column;gap:14px;z-index:2;color:#fff}
+.hud .pre{font-family:var(--mono);color:#8ae234;font-size:15px}
+.hud h1{font-size:clamp(36px,5.2vw,56px);letter-spacing:-1px;text-shadow:0 2px 18px rgba(0,0,0,.6)}
+.hud .role{font-size:clamp(17px,2vw,20px);text-shadow:0 1px 10px rgba(0,0,0,.7)}
+.hud .role b{color:#7cc4f2}
+.hud p.lead{color:#cfcfcf;max-width:50ch;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:3px;font:500 15px var(--f);text-decoration:none;border:1px solid var(--dark);background:linear-gradient(#fdfdfd,#e2e2e2);color:var(--ink)}
+.btn.o{background:var(--hl);border-color:var(--hl2);color:#fff}.btn.o:hover{background:var(--hl2)}
+.btn.g:hover{background:#fff}
+.time{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:6px 12px;background:var(--win);border-top:1px solid var(--mid);border-bottom:1px solid var(--mid);font-size:14px}
+.time .ph{flex-basis:100%;margin:-6px -12px 2px;padding:3px 12px}
+.time label{display:flex;align-items:center;gap:6px}
+.time output{font-family:var(--mono);background:#fff;border:1px solid var(--mid);padding:0 6px;min-width:13ch;text-align:right;font-variant-numeric:tabular-nums}
+.time .fps{margin-left:auto;color:var(--dim)}
+
+/* sections */
+.band{padding:clamp(36px,5vw,60px) max(clamp(16px,4vw,48px), calc((100% - 1344px) / 2));border-bottom:1px solid var(--mid)}
+.topic{font-family:var(--mono);color:var(--hl);font-size:16px}
+.band h2{font-size:clamp(28px,3.6vw,40px);margin:6px 0 10px;letter-spacing:-.5px}
+.band .intro{color:var(--dim);max-width:62ch;margin-bottom:26px}
+.card{background:var(--base);border:1px solid var(--dark);border-radius:3px;overflow:hidden}
+
+.proj{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);margin-bottom:20px}
+.proj.feat{border:2px solid var(--hl)}
+.gal{background:var(--view);padding:6px;display:flex;flex-direction:column;gap:6px}
+.shot{position:relative;border:0;padding:0;border-radius:2px;overflow:hidden;background:#3a3a3a;aspect-ratio:4/3;width:100%;cursor:zoom-in}
+.shot img{width:100%;height:100%;object-fit:cover}
+.thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.thumbs .shot{aspect-ratio:1}
+.ws{display:flex;flex-direction:column;gap:6px;padding:10px 2px 4px;border-top:1px solid #4a4a4a;margin-top:4px}
+.wsl{color:#f0f0f0;font-size:15px;font-weight:500}
+.ws .shot{aspect-ratio:16/9}
+.vtile{position:relative;display:block;width:100%;aspect-ratio:16/9;flex:none;border:0;padding:0;background:#111;border-radius:3px;overflow:hidden;cursor:pointer}
+.vtile video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;display:block}
+.vtile .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;background:rgba(48,140,198,.92);color:#fff;font-size:24px;display:grid;place-items:center;padding-left:4px;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+.vtile:hover .play{background:var(--hl2)}
+.vtile .vl{position:absolute;left:10px;bottom:8px;color:#fff;font-size:14px;font-weight:500;text-shadow:0 1px 4px #000}
+.lb video{height:100%;max-width:min(1200px,100%);background:#000}
+.wsc{color:#bdbdbd;font-size:13px;line-height:1.45}
+.miss{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px;text-align:center;font-family:var(--mono);font-size:13px;color:#9a9a9a;
+  background:repeating-linear-gradient(45deg,#353535 0 10px,#3b3b3b 10px 20px);border:1px dashed #6a6a6a}
+.miss b{color:#d0d0d0;font-weight:400}
+.info{padding:24px 26px;display:flex;flex-direction:column;gap:12px}
+.meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:14px}
+.org{color:var(--hl2);font-weight:500}.date{font-family:var(--mono);color:var(--faint)}
+.info h3{font-size:24px}
+.info p{color:var(--dim)}
+.tag{display:inline-block;font-size:13px;font-weight:500;padding:2px 9px;border-radius:3px;background:#e3eef7;color:var(--hl2);margin-right:6px;border:1px solid #b9d6ec}
+.tag.ok{background:#e4f4e7;color:var(--ok);border-color:#b8e0c0}
+ul.pts{margin:0;padding-left:18px;color:var(--dim);display:flex;flex-direction:column;gap:5px;font-size:15px}
+ul.pts li::marker{color:var(--hl)}
+.plink{align-self:flex-start;font-weight:500;color:var(--hl2);text-decoration:none;border:1px solid #b9d6ec;background:#e3eef7;border-radius:3px;padding:6px 12px}
+.plink:hover{background:#d3e6f4}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-family:var(--mono);font-size:14px;padding:1px 8px;border-radius:2px;background:var(--win);border:1px solid var(--mid);color:var(--dim)}
+.small{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:8px}
+.small .card{padding:16px 18px}.small b{display:block}.small span{font-size:14px;color:var(--dim)}
+.card.sm{display:flex;gap:16px;align-items:flex-start;overflow:visible}
+.smt{display:flex;flex-direction:column;gap:4px;min-width:0}
+.stk{position:relative;flex:none;width:96px;margin:0 8px 8px 0}
+.stk .shot{aspect-ratio:1;border-radius:3px;z-index:1;display:block}
+.stk.multi .shot{box-shadow:4px 4px 0 -1px #fff,4px 4px 0 0 var(--dark),8px 8px 0 -1px #fff,8px 8px 0 0 var(--dark)}
+.stk .cnt{position:absolute;right:4px;bottom:4px;z-index:2;background:rgba(20,20,20,.8);color:#fff;font-size:12px;font-weight:500;padding:1px 7px;border-radius:9px;pointer-events:none}
+.stk.wide{width:auto;margin:0 10px 10px 0}
+.stk.wide .shot{aspect-ratio:16/10}
+.album p.rec{-webkit-line-clamp:unset;color:var(--ok);font-size:14px;border-left:3px solid var(--ok);padding-left:8px;margin-top:4px}
+.album .stk.alb{margin:12px 20px 4px 12px}
+.album .stk.alb .shot{aspect-ratio:4/3;border-radius:3px}
+.stk.wide .cnt{right:8px;bottom:8px;font-size:13px;padding:2px 9px}
+.plink.sl{margin-top:6px;padding:4px 10px;font-size:14px}
+.stk .vtile{aspect-ratio:1;border-radius:3px}
+.stk .vtile video,.stk .vtile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:0 0}
+.stk .vtile .play{width:38px;height:38px;font-size:15px;padding-left:3px}
+
+.tl{display:flex;flex-direction:column;gap:16px;border-left:2px solid var(--mid);margin-left:8px;padding-left:24px}
+.ev{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,260px);gap:18px;padding:18px 20px;overflow:visible}
+.ev::before{content:"";position:absolute;left:-34px;top:24px;width:14px;height:14px;border-radius:50%;background:var(--win);border:3px solid var(--hl)}
+.ev h3{font-size:20px;margin:4px 0 6px}.ev p{color:var(--dim);font-size:15px}
+.ev .shot{aspect-ratio:16/10}
+.courses{margin-top:22px;padding:18px 20px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #e2e2e2;font-size:15px}
+.row:last-child{border:0}.row span{color:var(--faint);font-family:var(--mono);white-space:nowrap}
+.albums{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.album .shot{border-radius:0;aspect-ratio:4/3}
+.album .tx{padding:16px 18px;display:flex;flex-direction:column;gap:4px}
+.album h3{font-size:18px}.album p{font-size:15px;color:var(--dim)}
+.honors{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.honor{padding:16px 18px;display:flex;gap:14px;align-items:flex-start}
+.honor .yr{flex:none;font-family:var(--mono);color:var(--hl);font-size:15px;padding-top:2px}
+.honor b{display:block}.honor span{font-size:14px;color:var(--dim)}
+.skills{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.skills .card{padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.skills h3{font-size:16px;color:var(--hl2)}
+.contact{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:end}
+.term{font-family:var(--mono);font-size:15px;padding:18px 20px;background:#300a24;border-radius:4px;color:#fff;line-height:1.7}
+.term .p{color:#8ae234;font-weight:700}.term .d{color:#729fcf;font-weight:700}.term a{color:#fff}
+footer{padding:22px max(clamp(16px,4vw,48px), calc((100% - 1344px) / 2)) 36px;font-size:14px;color:var(--faint);display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
+
+.lb{position:fixed;inset:0;z-index:50;background:rgba(20,20,20,.95);display:flex;align-items:center;justify-content:center;padding:56px 16px}
+.lb[hidden]{display:none}
+.lb img{max-width:min(1200px,100%);max-height:100%;object-fit:contain}
+.lb button{position:absolute;width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:22px;cursor:pointer}
+.lb .x{top:12px;right:12px}.lb .pv{left:12px;top:50%}.lb .nx{right:12px;top:50%}
+.lb .cap{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-family:var(--mono);color:#ccc;font-size:14px}
+
+@media (max-width:900px){
+  .shell{grid-template-columns:1fr}
+  .side{top:105px;height:auto;z-index:15;border-right:0;border-bottom:1px solid var(--mid);padding:0}
+  .side .dock{border:0}
+  .side .ph,.side .ti,.side .tb,.side .props{display:none}
+  .side nav{flex-direction:row;overflow-x:auto}
+  .side nav a{flex:none}.side nav a em{display:none}
+  .proj{grid-template-columns:1fr}.contact{grid-template-columns:1fr}
+}
+@media (max-width:600px){
+  .menu{display:none}html{scroll-padding-top:80px}
+  .top .act{display:none}
+  .view{height:auto;min-height:0}
+  .view canvas{position:relative;height:280px;display:block}
+  .hud{position:relative;left:auto;top:auto;padding:20px 16px 24px;max-width:none}
+  .ev{grid-template-columns:1fr}.info{padding:20px}
+  .time label:nth-of-type(n+3){display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="chrome">
+  <div class="top"><span class="act">Activities</span><span class="ttl">basem_portfolio.rviz* — RViz</span><span class="clk" id="clk">--:--</span></div>
+  <div class="menu"><span>File</span><span>Panels</span><span>Help</span></div>
+  <nav class="tools" id="nav" aria-label="Sections">
+    <a href="#top" class="on"><i style="background:#555"></i>Interact</a>
+    <a href="#now"><i style="background:#e95420"></i>Current work</a>
+    <a href="#projects"><i style="background:#308cc6"></i>Projects</a>
+    <a href="#workshops"><i style="background:#c8a000"></i>Workshops</a>
+    <a href="#volunteering"><i style="background:#19c000"></i>Volunteering</a>
+    <a href="#honors"><i style="background:#e040d0"></i>Honors</a>
+    <a href="#skills"><i style="background:#888"></i>Skills</a>
+    <a href="#contact"><i style="background:#d02020"></i>Contact</a>
+  </nav>
+</div>
+
+<div class="shell">
+
+  <main>
+    <header class="view" id="top">
+      <canvas id="scan" aria-label="Animated LiDAR scan and depth point cloud around a ground robot"></canvas>
+      <div class="hud">
+        <div class="pre">$ ros2 launch basem portfolio.launch.py</div>
+        <h1>Basem Alademi</h1>
+        <div class="role">Junior Robotics Engineer at <b>Bold Robotics</b>, Coimbra</div>
+        <p class="lead">I build autonomous ground vehicles: LiDAR-inertial odometry, ROS 2 navigation, motor control firmware and the hardware that ties it together. Looking for a robotics M.Sc. in Germany.</p>
+        <div class="btns">
+          <a class="btn o" href="#now">See current work</a>
+          <a class="btn g" href="cv.pdf" target="_blank" rel="noopener">Download CV</a>
+        </div>
+      </div>
+    </header>
+    <div class="time">
+      <div class="ph">Time <span>✕</span></div>
+      <label>ROS Time: <output id="rt">0</output></label>
+      <label>ROS Elapsed: <output id="re">0</output></label>
+      <label>Wall Time: <output id="wt">0</output></label>
+      <label>Wall Elapsed: <output id="we">0</output></label>
+      <label>Points: <output id="npts">0</output></label>
+      <span class="qbtn">Reset</span>
+      <span class="fps"><span id="fps">–</span> fps</span>
+    </div>
+
+    <section class="band" id="now">
+      <div class="topic">/now</div>
+      <h2>Current work</h2>
+      <p class="intro">Started as an Erasmus+ intern in April 2026 and moved into a junior engineering role in July.</p>
+      <div id="now-list"></div>
+    </section>
+
+    <section class="band" id="projects">
+      <div class="topic">/projects</div>
+      <h2>Projects</h2>
+      <p class="intro">Research, competition and course projects, each taken from design to working hardware or simulation. Click a photo to open it.</p>
+      <div id="proj-list"></div>
+      <div class="small" id="small-list"></div>
+    </section>
+
+    <section class="band" id="workshops">
+      <div class="topic">/workshops</div>
+      <h2>Workshops &amp; training</h2>
+      <p class="intro">Summer schools and hands-on workshops, plus the courses behind my ROS and control foundations.</p>
+      <div class="tl" id="ws-list"></div>
+      <div class="card courses"><div class="topic" style="margin-bottom:8px">Courses</div><div id="course-list"></div></div>
+    </section>
+
+    <section class="band" id="volunteering">
+      <div class="topic">/volunteering</div>
+      <h2>Volunteering &amp; leadership</h2>
+      <p class="intro">Representing Yemen at international forums and helping run youth events.</p>
+      <div class="albums" id="vol-list"></div>
+    </section>
+
+    <section class="band" id="honors">
+      <div class="topic">/honors</div>
+      <h2>Honors &amp; scholarships</h2>
+      <div class="honors" id="hon-list"></div>
+    </section>
+
+    <section class="band" id="skills">
+      <div class="topic">/skills</div>
+      <h2>Toolkit</h2>
+      <div class="skills" id="sk-list"></div>
+    </section>
+
+    <section class="band contact" id="contact">
+      <div>
+        <div class="topic">/contact</div>
+        <h2>Let's build robots that leave the lab.</h2>
+        <p class="intro" style="margin:0">Open to robotics M.Sc. programs, research positions and collaborations in autonomous ground vehicles.</p>
+      </div>
+      <div class="term">
+        <div><span class="p">basem@shadow-robot</span>:<span class="d">~</span>$ ros2 topic echo /contact</div>
+        <div>email: <a href="mailto:basemaladimi0@gmail.com">basemaladimi0@gmail.com</a></div>
+        <div>github: <a href="https://github.com/basemaladimi" target="_blank" rel="noopener">github.com/basemaladimi</a></div>
+        <div>linkedin: <a href="https://www.linkedin.com/in/basemabdo" target="_blank" rel="noopener">linkedin.com/in/basemabdo</a></div>
+        <div>location: Coimbra, Portugal</div>
+        <div>---</div>
+      </div>
+    </section>
+
+    <footer><span>© <span id="yr">2026</span> Basem Alademi</span><span>Sample build · grey boxes show where each photo file goes</span></footer>
+  </main>
+</div>
+
+<div class="lb" id="lb" hidden>
+  <img id="lb-img" alt="">
+  <video id="lb-vid" controls playsinline hidden></video>
+  <button class="x" type="button" aria-label="Close">✕</button>
+  <button class="pv" type="button" aria-label="Previous">‹</button>
+  <button class="nx" type="button" aria-label="Next">›</button>
+  <div class="cap" id="lb-cap"></div>
+</div>
+
+<script>
+{
+/* ============ CONTENT — edit these blocks; photos live in img/<folder>/ ============ */
+const NOW = [{
+  title: "Shadow Robot · Heavy-duty autonomous UGV", folder: "projects/shadow-robot",
+  org: "Bold Robotics · Coimbra, Portugal", date: "04/2026 – now",
+  tags: ["Current", "Full-time"],
+  summary: "A four-wheel skid-steer ground vehicle of roughly 120–200 kg. I own the low-level control, onboard compute deployment and much of the hardware integration.",
+  did: [
+    "Adaptive PID motor controller on Arduino Mega, integrated with ROS 2 diff_drive_controller: serial watchdog, feedforward, anti-windup, encoder noise rejection and brake logic.",
+    "Docker-based deployment on Jetson Xavier NX with systemd services, FAST-LIO and the Livox HAP LiDAR driver.",
+    "Remote operation over LAN and Tailscale / 5G: CycloneDDS configuration, twist_mux and joystick teleop validated end to end.",
+    "Battery and charger integration over CAN (48 V pack, BMS, charger profile configuration), plus hydraulic valve control with SSRs.",
+    "Drivetrain research: motor drivers, skid-steer turning torque and point-turn geometry."
+  ],
+  tools: ["ROS 2 Humble", "Nav2", "FAST-LIO", "Livox HAP", "ZED 2i", "Jetson Xavier NX", "Docker", "CycloneDDS", "Arduino", "CAN"],
+  photos: ["1.jpg", "2.jpg", "3.jpg", "4.jpg"],
+  workspace: { photo: "workspace.jpg" }
+}];
+
+const PROJECTS = [
+  { title: "Haptic vehicle for in-campus micromobility", folder: "projects/ozyegin-ugv",
+    org: "Özyeğin University · Research internship", date: "07/2025 – 09/2025", tags: ["Research"],
+    summary: "A mini skid-steer UGV for campus micromobility research, supervised by Prof. Dr. Barkan Uğurlu.",
+    did: ["Built the ROS 2 and Gazebo setup for the vehicle and compared simulated and real trajectories.", "Designed a custom PCB in EasyEDA that mounts on the Jetson's 40-pin header, with an onboard MPU-6050 IMU, two LS7366R encoder counters and motor-encoder / motor-driver connectors.", "Fused wheel and inertial data with a Kalman filter.", "Used the Mandow et al. (2007) skid-steer kinematic model to account for slip in odometry."],
+    tools: ["ROS 2", "Gazebo", "Kalman filter", "Sensor fusion", "EasyEDA", "PCB design"], photos: ["1.jpg", "2.jpg", "3.jpg", "4.jpg"] },
+  { title: "Three-axis ball-balancing robot", folder: "projects/ball-balancer",
+    org: "Marmara University · Team of 5", date: "10/2025", tags: ["1st place · Trophy", "Control"],
+    summary: "A platform that keeps a ball centred using camera feedback, a Simulink-tuned PID and an STM32 controller. It took first place among the course teams.",
+    did: ["Tracked the ball in real time with OpenCV and computed its position on the three platform axes (U, X, V).", "Designed all mechanical parts in Fusion 360.", "Modelled the system in Simulink to simulate its behaviour and tune the PID gains.", "Programmed the STM32: wrote the PID control structure and integrated the tuned gains.", "Result: PID settling response of about 0.7 s."],
+        tools: ["STM32", "OpenCV", "Simulink", "Fusion 360", "PID"], photos: ["1.jpg", "2.jpg", "3.jpg", "4.jpg"], video: "demo.mp4",
+    link: { url: "https://github.com/basemaladimi/Three-Axis-Ball-Balancing-Robot-on-STM32", text: "View on GitHub ↗" } },
+  { title: "CanSat model satellite · ICESCO SatRiders 2.0", folder: "projects/cansat",
+    org: "ICESCO workshop · Almaty, Kazakhstan", date: "09/2025", tags: ["Shield award", "Aerospace"],
+    summary: "A can-sized satellite built, launched and recovered during ICESCO's 4th International CanSat Training Workshop, supervised by Istanbul Technical University's Space Systems Design and Test Laboratory.",
+    did: ["Programmed the ESP32 flight computer in the Arduino IDE and integrated the sensors: BMP180 barometer, MPU-6050 IMU, HMC5883L magnetometer and NEO-6M GPS.", "Added SD-card data logging, an ESP32-CAM camera and a buzzer beacon for recovery after landing.", "Built the \"SatRiders\" ground station GUI: live telemetry, altitude / pressure / acceleration plots, GPS map tracking and CSV logging.", "Prepared the mass budget and flight readiness, then analysed the recorded flight data.", "Result: a successful launch and recovery, with the full flight profile captured by the ground station."],
+    tools: ["ESP32", "Arduino IDE", "ESP32-CAM", "Python GUI", "Telemetry", "Data logging"], photos: ["1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg"], video: "demo.mp4" },
+  { title: "Dual Mitsubishi RV-2AJ flexible manufacturing cell", folder: "projects/cosimir",
+    org: "Marmara University · Course project", date: "03/2025 – 07/2025", tags: ["Industrial"],
+    summary: "A flexible manufacturing system with two Mitsubishi RV-2AJ robots, pneumatic control and PLC automation, fully simulated and synchronised in COSIMIR.",
+    did: ["Programmed both robots in MELFA BASIC IV with sensor-based logic and sequential control.", "Integrated the pneumatic control and PLC automation, achieving full system simulation and synchronisation.", "Did maintenance on the real robots: CMOS battery replacement, oil change and mechanical homing calibration."],
+    tools: ["COSIMIR", "MELFA BASIC IV", "PLC", "Pneumatics"], photos: [], video: "demo.mp4" }
+];
+
+const SMALL = [
+  { title: "ROS 2 \"Catch the turtles\"", sub: "ROS 2 turtlesim app with a PID controller that chases and catches spawned turtles", folder: "projects/turtlesim",
+    video: "demo.mp4", poster: "poster.jpg", link: "https://lnkd.in/p/eic8CNFq", linkText: "View on LinkedIn ↗" },
+  { title: "Line-following robot", sub: "5-channel IR, Arduino, L298N · Team of 3 · 2024", folder: "projects/line-follower",
+    photos: ["1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg"],
+    link: "https://github.com/basemaladimi/Line-Following-Robot-Using-a-5-Channel-IR-Sensor-and-Arduino-" },
+  { title: "PLC simulations", sub: "Micro850 ladder logic in CCW, tested in Factory I/O: sorting, assembly and pick-and-place · 2024–2025", folder: "projects/plc-sim",
+    photos: ["1.jpg", "2.jpg", "3.jpg"] },
+  { title: "Quadruped robot CAD (Robo-Dog)", sub: "Solid Edge assembly, technical drawings and exploded view · CAD course, AA grade · 2023–2024", folder: "projects/quadruped",
+    photos: ["1.jpg", "2.jpg", "3.jpg"] }
+];
+
+const WORKSHOPS = [
+  { title: "1st Summer Course on Robotics for Wildfires", org: "Universidade de Coimbra", date: "06/2026", folder: "workshops/2026-coimbra-wildfire",
+    text: "Summer course on robots for wildfire monitoring and response.", photos: ["1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg"] },
+  { title: "International CanSat Training Workshop & Aerospace Symposium", org: "ICESCO · Kazakhstan", date: "09/2025", folder: "workshops/2025-kazakhstan-cansat",
+    text: "Built and flew a CanSat with an international team; received the workshop honor shield.", photos: ["1.jpg", "2.jpg", "3.jpg", "4.jpg"] }
+];
+const COURSES = [
+  ["Applied Control Systems 1 (PID + MPC)", "Udemy · 2024"],
+  ["Self Driving and ROS 2: Odometry & Control", "Udemy · 2024"],
+  ["Code Foundation for ROS", "The Construct · 2024"],
+  ["MATLAB, Simulink, Stateflow Onramps", "MathWorks · 2025"]
+];
+
+const VOLUNTEERING = [
+  { title: "10th International Conference on Forest Fire Research", sub: "Volunteer · with the 19th International Wildland Fire Safety Summit · Universidade de Coimbra, 31 Oct – 6 Nov", year: "2026", folder: "volunteering/2026-forest-fire-conference",
+    photos: ["1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg", "6.jpg"] },
+  { title: "Kazakhstan International Space Days", sub: "Delegate representing Yemen · ICESCO / UNESCO", year: "2025", folder: "volunteering/2025-space-days",
+    photos: ["1.jpg", "2.jpg", "3.jpg"] },
+  { title: "Youth Leadership and Business Forum Türkiye", sub: "Delegate · Certificate of Achievement · Istanbul, 29 Oct – 1 Nov", year: "2024", folder: "volunteering/2024-youth-forum",
+    photos: ["1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg"] },
+  { title: "7th Al Sharq Youth International Conference", sub: "Masterclass moderator · 2000+ attendees", year: "2023", folder: "volunteering/2023-alsharq" },
+  { title: "5th ICYF International Young Volunteers Camp", sub: "Participant · young volunteers in rebuilding after natural disasters and humanitarian crises · Antalya, 4–9 Oct", year: "2023", folder: "volunteering/2023-icyf-volunteers-camp",
+    photos: ["1.jpg", "2.jpg", "3.jpg", "4.jpg"] },
+  { title: "Murals for an orphanage · \"Mufajat Yatim\"", sub: "Volunteer painter with FreeWall · painted and decorated an orphanage for the children · Yemen", year: "2021", folder: "volunteering/2021-orphanage-murals",
+    photos: ["1.jpg", "2.jpg", "3.jpg", "4.jpg"] }
+];
+
+const HONORS = [
+  ["2026", "Erasmus+ Internship Mobility scholarship", "Funded the internship at Bold Robotics"],
+  ["2025", "Honor Shield, 6th Forum of Yemeni Pioneers", "Istanbul"],
+  ["2024", "Innovative Pioneer Award", "Veysel Karani Foundation · UV-A disinfection on robots for public spaces"],
+  ["2021", "Türkiye Scholarships (YTB)", "Fully funded B.Sc., Marmara University, 2022–2026"]
+];
+
+const SKILLS = [
+  ["Autonomy & ROS", ["ROS 2 Humble", "Nav2", "MPPI", "robot_localization", "FAST-LIO2", "SLAM", "Gazebo", "TF / URDF"]],
+  ["Control & Embedded", ["PID", "MPC", "Skid-steer kinematics", "EKF / Kalman", "Arduino", "STM32", "ESP32", "CAN", "BLDC drives"]],
+  ["Compute & Tools", ["Jetson Xavier / Orin", "Docker", "Linux", "C++", "Python", "MATLAB / Simulink", "CycloneDDS", "Tailscale"]]
+];
+
+/* ============ BUILD ============ */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const chips = a => `<div class="chips">${a.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>`;
+const path = (folder, f) => `img/${folder}/${f}`;
+const shot = (src, group, k, cls = "") =>
+  `<button class="shot ${cls}" type="button" data-g="${esc(group)}" data-k="${k}" aria-label="Open photo">
+     <img src="${esc(src)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'miss',innerHTML:'<b>photo</b>${esc(src)}'}))">
+   </button>`;
+const GROUPS = {};
+
+function projCard(p, feat) {
+  const srcs = p.photos.map(f => path(p.folder, f));
+  GROUPS[p.folder] = { srcs, cap: p.title };
+  return `<article class="card proj${feat ? " feat" : ""}">
+    <div class="gal">${srcs.length ? shot(srcs[0], p.folder, 0) : ""}
+      ${srcs.length > 1 ? `<div class="thumbs" style="grid-template-columns:repeat(${Math.min(Math.max(srcs.length - 1, 3), 4)},minmax(0,1fr))">${srcs.slice(1, 5).map((s, i) => shot(s, p.folder, i + 1)).join("")}</div>` : ""}
+      ${p.workspace ? (() => { const ws = path(p.folder, p.workspace.photo), g = p.folder + "/workspace"; GROUPS[g] = { srcs: [ws], cap: "Workspace setup" };
+        return `<div class="ws"><div class="wsl">Workspace setup</div>${shot(ws, g, 0)}</div>`; })() : ""}
+      ${p.video ? `<button class="vtile" type="button" data-v="${esc(path(p.folder, p.video))}" data-cap="${esc(p.title)}" aria-label="Play demo video">
+        <video src="${esc(path(p.folder, p.video))}#t=0.5" muted playsinline preload="metadata" onerror="this.closest('.vtile').remove()"></video>
+        <span class="play">▶</span><span class="vl">Watch demo video</span></button>` : ""}</div>
+    <div class="info">
+      <div class="meta"><span class="org">${esc(p.org)}</span><span class="date">${esc(p.date)}</span></div>
+      <h3>${esc(p.title)}</h3>
+      <div>${p.tags.map((t, i) => `<span class="tag${feat && i === 0 ? " ok" : ""}">${esc(t)}</span>`).join("")}</div>
+      <p>${esc(p.summary)}</p>
+      <ul class="pts">${p.did.map(d => `<li>${esc(d)}</li>`).join("")}</ul>
+      ${chips(p.tools)}
+      ${p.link ? `<a class="plink" href="${esc(p.link.url)}" target="_blank" rel="noopener">${esc(p.link.text)}</a>` : ""}
+    </div></article>`;
+}
+document.getElementById("now-list").innerHTML = NOW.map(p => projCard(p, true)).join("");
+document.getElementById("proj-list").innerHTML = PROJECTS.map(p => projCard(p, false)).join("");
+document.getElementById("small-list").innerHTML = SMALL.map(m => {
+  const ph = (m.photos || []).map(f => path(m.folder, f));
+  if (ph.length) GROUPS[m.folder] = { srcs: ph, cap: m.title };
+  return `<div class="card sm">
+    ${ph.length ? `<div class="stk${ph.length > 1 ? " multi" : ""}">${shot(ph[0], m.folder, 0)}${ph.length > 1 ? `<span class="cnt">${ph.length}</span>` : ""}</div>`
+      : m.video ? `<div class="stk"><button class="vtile" type="button" data-v="${esc(path(m.folder, m.video))}" data-cap="${esc(m.title)}" aria-label="Play video">
+        ${m.poster ? `<img src="${esc(path(m.folder, m.poster))}" alt="">` : `<video src="${esc(path(m.folder, m.video))}#t=1" muted playsinline preload="metadata" onerror="this.closest('.stk').remove()"></video>`}<span class="play">▶</span></button></div>` : ""}
+    <div class="smt"><b>${esc(m.title)}</b><span>${esc(m.sub)}</span>
+      ${m.link ? `<a class="plink sl" href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.linkText || "View on GitHub ↗")}</a>` : ""}</div></div>`;
+}).join("");
+document.getElementById("ws-list").innerHTML = WORKSHOPS.map(w => {
+  const ph = w.photos.map(f => path(w.folder, f)); GROUPS[w.folder] = { srcs: ph, cap: w.title };
+  return `<article class="card ev"><div><div class="meta"><span class="org">${esc(w.org)}</span><span class="date">${esc(w.date)}</span></div>
+    <h3>${esc(w.title)}</h3><p>${esc(w.text)}</p></div>
+    <div class="stk wide${ph.length > 1 ? " multi" : ""}">${shot(ph[0], w.folder, 0)}${ph.length > 1 ? `<span class="cnt">${ph.length} photos</span>` : ""}</div></article>`;
+}).join("");
+document.getElementById("course-list").innerHTML = COURSES.map(([t, s]) => `<div class="row"><b>${esc(t)}</b><span>${esc(s)}</span></div>`).join("");
+document.getElementById("vol-list").innerHTML = VOLUNTEERING.map(v => {
+  const ph = (v.photos || ["1.jpg"]).map(f => path(v.folder, f)); GROUPS[v.folder] = { srcs: ph, cap: v.title };
+  const pic = ph.length > 1 ? `<div class="stk wide alb multi">${shot(ph[0], v.folder, 0)}<span class="cnt">${ph.length} photos</span></div>` : shot(ph[0], v.folder, 0);
+  return `<article class="card album">${pic}<div class="tx"><span class="date">${esc(v.year)}</span><h3>${esc(v.title)}</h3><p>${esc(v.sub)}</p>${v.note ? `<p class="rec">${esc(v.note)}</p>` : ""}</div></article>`;
+}).join("");
+document.getElementById("hon-list").innerHTML = HONORS.map(([y, t, s]) => `<div class="card honor"><span class="yr">${esc(y)}</span><div><b>${esc(t)}</b><span>${esc(s)}</span></div></div>`).join("");
+document.getElementById("sk-list").innerHTML = SKILLS.map(([n, a]) => `<article class="card"><h3>${esc(n)}</h3>${chips(a)}</article>`).join("");
+
+/* lightbox */
+const lb = document.getElementById("lb"), lbImg = document.getElementById("lb-img"), lbCap = document.getElementById("lb-cap");
+let cur = null, idx = 0;
+const lbVid = document.getElementById("lb-vid");
+const setMode = vid => { lbVid.hidden = !vid; lbImg.hidden = vid; lb.querySelector(".pv").hidden = lb.querySelector(".nx").hidden = vid; };
+const showLb = () => { setMode(false); lbImg.src = cur.srcs[idx]; lbImg.alt = cur.cap; lbCap.textContent = `${cur.cap} · ${idx + 1} / ${cur.srcs.length}`; };
+const closeLb = () => { lb.hidden = true; lbVid.pause(); document.body.style.overflow = ""; };
+const stepLb = d => { idx = (idx + d + cur.srcs.length) % cur.srcs.length; showLb(); };
+document.addEventListener("click", e => {
+  const v = e.target.closest(".vtile");
+  if (v) { cur = null; setMode(true); lbVid.src = v.dataset.v; lbCap.textContent = v.dataset.cap + " · demo video"; lb.hidden = false; document.body.style.overflow = "hidden"; lbVid.play().catch(() => {}); return; }
+  const b = e.target.closest(".shot"); if (!b) return;
+  if (b.querySelector(".miss")) return;
+  cur = GROUPS[b.dataset.g]; idx = +b.dataset.k; showLb(); lb.hidden = false; document.body.style.overflow = "hidden";
+});
+lb.querySelector(".x").onclick = closeLb;
+lb.querySelector(".pv").onclick = () => stepLb(-1);
+lb.querySelector(".nx").onclick = () => stepLb(1);
+lb.addEventListener("click", e => { if (e.target === lb) closeLb(); });
+let tx = null;
+lb.addEventListener("touchstart", e => { tx = e.touches[0].clientX; }, { passive: true });
+lb.addEventListener("touchend", e => { if (tx === null || !cur) return; const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 40) stepLb(dx < 0 ? 1 : -1); tx = null; });
+document.addEventListener("keydown", e => {
+  if (lb.hidden) return;
+  if (e.key === "Escape") closeLb(); if (!cur) return; if (e.key === "ArrowLeft") stepLb(-1); if (e.key === "ArrowRight") stepLb(1);
+});
+
+/* nav highlight + clock */
+const links = [...document.querySelectorAll("#nav a")];
+const navObs = new IntersectionObserver(es => es.forEach(en => {
+  if (en.isIntersecting) links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + en.target.id));
+}), { rootMargin: "-40% 0px -55% 0px" });
+document.querySelectorAll("main section, #top").forEach(s => navObs.observe(s));
+const clk = document.getElementById("clk");
+const tick = () => { clk.textContent = new Date().toLocaleTimeString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }); };
+tick(); setInterval(tick, 30000);
+document.getElementById("yr").textContent = new Date().getFullYear();
+
+/* ============ HERO: LiDAR scan + ZED depth cloud in a 3D view ============ */
+const cv = document.getElementById("scan"), ctx = cv.getContext("2d");
+const yaw = -0.55, pitch = 0.95, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+const fx = sy, fy = cy;            // robot forward: away from the viewer
+const px = cy, py = -sy;           // screen-right direction on the floor
+const W2 = (lx, ly) => [lx * fx - ly * fy, lx * fy + ly * fx];   // robot frame -> map
+const DIST = 3.6, CW0 = 2.5;       // how far the photo cloud stands, and its width
+const CX0 = fx * DIST, CY0 = fy * DIST;
+const segs = [[-7,-4.5,7,-4.5],[7,-4.5,7,4.5],[7,4.5,1.5,4.5],[-0.5,4.5,-7,4.5],[-7,4.5,-7,-4.5],
+  [3,1,4,1],[4,1,4,2],[4,2,3,2],[3,2,3,1],[4.2,-2.6,5.4,-2.6],[5.4,-2.6,5.4,-1.6],[5.4,-1.6,4.2,-1.6],[4.2,-1.6,4.2,-2.6]];
+const BEAMS = 900, LAYERS = [0.15, 0.45, 0.8, 1.15, 1.5];
+const hits = [];
+for (let i = 0; i < BEAMS; i++) {
+  const a = i / BEAMS * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a);
+  let best = 20;
+  for (const [x1, y1, x2, y2] of segs) {
+    const ex = x2 - x1, ey = y2 - y1, den = dx * ey - dy * ex;
+    if (Math.abs(den) < 1e-9) continue;
+    const t = (x1 * ey - y1 * ex) / den, u = (x1 * dy - y1 * dx) / den;
+    if (t > 0.05 && u >= 0 && u <= 1 && t < best) best = t;
+  }
+  if (best < 20) hits.push({ a, x: dx * best, y: dy * best, d: best });
+}
+const npts = document.getElementById("npts");
+
+/* ZED depth cloud built from the profile photo */
+let cloud = [], cloudT0 = 0, cell = 0.03, CW = CW0, CH = 3;
+function placeholder() {
+  const c = document.createElement("canvas"); c.width = 200; c.height = 250; const k = c.getContext("2d");
+  const g = k.createLinearGradient(0, 0, 0, 250); g.addColorStop(0, "#5a6b7d"); g.addColorStop(1, "#2e3640");
+  k.fillStyle = g; k.fillRect(0, 0, 200, 250);
+  k.fillStyle = "#E95420"; k.beginPath(); k.ellipse(100, 250, 88, 70, 0, Math.PI, 0); k.fill();
+  k.fillStyle = "#c99a78"; k.fillRect(86, 140, 28, 40);
+  k.beginPath(); k.ellipse(100, 112, 40, 50, 0, 0, Math.PI * 2); k.fill();
+  k.fillStyle = "#2a1f1a"; k.beginPath(); k.ellipse(100, 82, 42, 26, 0, Math.PI, 0); k.fill();
+  return c;
+}
+function buildCloud(src) {
+  const ar0 = (src.naturalHeight || src.height) / (src.naturalWidth || src.width) || 1.25, cols = ar0 < 1 ? 190 : 140, ar = (src.naturalHeight || src.height) / (src.naturalWidth || src.width) || 1.25, rows = Math.round(cols * ar);
+  if (ar < 1) { CW = Math.min(5.4, 3.6 / ar); CH = CW * ar; } else { CH = 3.4; CW = CH / ar; } cell = CW / cols;
+  const c = document.createElement("canvas"); c.width = cols; c.height = rows;
+  const k = c.getContext("2d", { willReadFrequently: true }); k.drawImage(src, 0, 0, cols, rows);
+  const d = k.getImageData(0, 0, cols, rows).data, out = [];
+  let cut = false; for (let q = 3; q < d.length; q += 4) if (d[q] < 200) { cut = true; break; }   // background already removed
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const o = (j * cols + i) * 4, u = i / (cols - 1), v = j / (rows - 1);
+    if (d[o + 3] < 90) continue;                                               // transparent: no point
+    const nx = (u - 0.5) * 2, ny = (v - 0.5) * 2;
+    const r = (Math.abs(nx) ** 6 + Math.abs(ny) ** 6) ** (1 / 6);            // rounded-square radius
+    const edge = 0.93 + 0.06 * Math.sin(u * 11 + v * 3) + 0.05 * Math.sin(v * 17 - u * 5) + Math.random() * 0.08;
+    if (!cut && (r > edge || (r > 0.84 && Math.random() < (r - 0.84) * 3))) continue;   // ragged, thinning border
+    const a = cut ? d[o + 3] / 255 : Math.min(1, (edge - r) / 0.18);
+    const bulge = Math.max(0, 1 - ((u - 0.5) / 0.34) ** 2 - ((v - 0.55) / 0.6) ** 2);
+    const fly = !cut && r > 0.65 ? (Math.random() - 0.5) * (r - 0.65) * 1.6 : 0;      // edge "flying pixels"
+    const s = (u - 0.5) * CW, dep = -0.5 * bulge + (Math.random() - 0.5) * 0.03 + fly;
+    out.push({ x: CX0 + px * s + fx * dep, y: CY0 + py * s + fy * dep, z: 0.15 + (1 - v) * CH, c: `rgba(${d[o]},${d[o + 1]},${d[o + 2]},${a.toFixed(2)})`, r: j / rows });
+  }
+  cloud = out; cloudT0 = performance.now();
+  npts.textContent = (hits.length * LAYERS.length + cloud.length).toLocaleString();
+}
+const safeBuild = src => { try { buildCloud(src); } catch (e) { buildCloud(placeholder()); } };
+const photo = new Image();
+photo.onload = () => safeBuild(photo);
+photo.onerror = () => { if (!photo.src.endsWith(".jpg")) photo.src = "img/profile/profile.jpg"; else safeBuild(placeholder()); };
+photo.src = "img/profile/profile.png";   // cut-out PNG first, then a normal JPG
+
+const trail = [[5.8, 1.2], [5.1, -0.1], [3.7, -0.9], [2.3, -1.2], [1.2, -0.95], W2(-0.7, 0), [0, 0]];   // where the robot came from
+let W = 0, H = 0, S = 40, CX = 0, CY = 0;
+let vc = cy, vs = sy;   // view yaw (slow orbit shows the depth)
+const P = (x, y, z) => { const rx = x * vc - y * vs, ry = x * vs + y * vc; return [CX + rx * S, CY - ry * S * cp - z * S * sp]; };
+const rp = (lx, ly, z) => { const [x, y] = W2(lx, ly); return [x, y, z]; };
+const size = () => {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const narrow = W < 600;
+  S = Math.min(W / (narrow ? 15 : 17), H / 9.5); CX = narrow ? W * 0.5 : W * 0.7; CY = H * (narrow ? 0.72 : 0.68);
+};
+const sizeObs = new ResizeObserver(size); sizeObs.observe(cv);
+const line = (pts, col, w) => { ctx.beginPath(); pts.forEach((p, i) => { const [sx, syy] = P(...p); i ? ctx.lineTo(sx, syy) : ctx.moveTo(sx, syy); }); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); };
+const poly = (pts, fill) => { ctx.beginPath(); pts.forEach((p, i) => { const [a, b] = P(...p); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let frames = 0, fpsT = performance.now();
+function draw(now) {
+  ctx.clearRect(0, 0, W, H);
+  if (!still) { const vy = yaw + 0.4 * Math.sin(now / 1000 * 0.35); vc = Math.cos(vy); vs = Math.sin(vy); }
+  for (let g = -24; g <= 24; g++) line([[g, -24, 0], [g, 24, 0]], "rgba(160,160,164,.35)", 1);
+  for (let g = -24; g <= 24; g++) line([[-24, g, 0], [24, g, 0]], "rgba(160,160,164,.35)", 1);
+  const sweep = still ? Math.PI * 2 - 0.001 : (now / 1000 * 1.6) % (Math.PI * 2);
+  for (const h of hits) {
+    const age = (sweep - h.a + Math.PI * 2) % (Math.PI * 2);
+    const alpha = still ? 0.9 : Math.max(0.12, 1 - age / (Math.PI * 2));
+    ctx.fillStyle = `hsla(${Math.min(270, h.d / 8.5 * 270)},95%,58%,${alpha})`;
+    for (const z of LAYERS) { const [sx, syy] = P(h.x, h.y, z); ctx.fillRect(sx - 1.2, syy - 1.2, 2.4, 2.4); }
+  }
+  if (!still) line([[0, 0, 0.5], [Math.cos(sweep) * 7, Math.sin(sweep) * 7, 0.5]], "rgba(95,208,104,.35)", 1.5);
+
+  const L = 0.7, B = 0.48, Z = 0.45, cam = rp(L - 0.02, 0, Z + 0.12);
+  if (cloud.length) {
+    const fr = "rgba(74,163,255,.35)";
+    for (const [s, z] of [[-1, 0.15], [1, 0.15], [-1, 0.15 + CH], [1, 0.15 + CH]])
+      line([cam, [CX0 + px * s * CW / 2, CY0 + py * s * CW / 2, z]], fr, 1);
+    const shown = still ? 1 : Math.min(1, (now - cloudT0) / 1800), ps = Math.max(1.1, cell * S * 1.15);
+    for (const q of cloud) { if (q.r > shown) break; const [a, b] = P(q.x, q.y, q.z); ctx.fillStyle = q.c; ctx.fillRect(a - ps / 2, b - ps / 2, ps, ps); }
+  }
+  line(trail.map(([x, y]) => [x, y, 0.02]), "#19ff00", 2.5);
+
+  const corners = [[-L, -B], [L, -B], [L, B], [-L, B]];
+  const top = corners.map(([a, b]) => rp(a, b, Z)), bot = corners.map(([a, b]) => rp(a, b, 0.12));
+  poly(bot, "rgba(20,20,20,.55)");
+  for (const [wx, wy] of [[-0.45, -0.56], [0.45, -0.56], [-0.45, 0.56], [0.45, 0.56]]) {
+    const wheel = []; for (let k = 0; k < 16; k++) { const t = k / 16 * Math.PI * 2; wheel.push(rp(wx + Math.cos(t) * 0.17, wy, 0.17 + Math.sin(t) * 0.17)); }
+    poly(wheel, "#151515"); line([...wheel, wheel[0]], "#3a3a3a", 1);
+  }
+  poly(top, "#E95420");
+  for (let i = 0; i < 4; i++) line([bot[i], top[i]], "#a63a14", 2);
+  line([rp(0, 0, Z), rp(1.1, 0, Z)], "#ff4040", 3); line([rp(0, 0, Z), rp(0, 1.1, Z)], "#40d040", 3); line([rp(0, 0, Z), rp(0, 0, Z + 1.1)], "#4a80ff", 3);
+  line([rp(L - 0.05, 0, Z), cam], "#555", 3);
+  line([rp(L - 0.02, -0.2, Z + 0.12), rp(L - 0.02, 0.2, Z + 0.12)], "#1a1a1a", 8);
+  for (const s of [-0.13, 0.13]) { const [a, b] = P(...rp(L + 0.02, s, Z + 0.12)); ctx.fillStyle = "#4aa3ff"; ctx.beginPath(); ctx.arc(a, b, Math.max(1.5, S * 0.035), 0, Math.PI * 2); ctx.fill(); }
+
+  frames++; if (now - fpsT > 1000) { document.getElementById("fps").textContent = frames; frames = 0; fpsT = now; }
+  if (!still) requestAnimationFrame(draw);
+}
+const t0 = Date.now(), rt = document.getElementById("rt"), re = document.getElementById("re"), wt = document.getElementById("wt"), we = document.getElementById("we");
+const timeTick = () => { const n = Date.now(), sec = (n / 1000).toFixed(2), el = ((n - t0) / 1000).toFixed(2); rt.textContent = wt.textContent = sec; re.textContent = we.textContent = el; };
+timeTick(); setInterval(timeTick, 100);
+size(); requestAnimationFrame(draw);
+}
+</script>
+</body>
+</html>
